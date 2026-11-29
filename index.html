@@ -240,14 +240,12 @@ const STATUSES = [
   {k:'Standby', e:'⏸️', c:'#ffe08a'},
   {k:'ממתין לפתיחת קורס', e:'⏳', c:'#b2dfdb'},
   {k:'לא רלוונטי', e:'🚫', c:'#e0e0e0'},
-  {k:'לחזור בהמשך', e:'📅', c:'#ffccbc'},
   {k:'הסתיים', e:'🏁', c:'#d7ccc8'},
 ];
 const INTERESTS = ['קורס לנוער','חוג לילדים','קורס קדם צה״ל','קורס למבוגרים'];
 const NEW = 'ליד חדש';
 const PENDING = 'צריך לחזור אליו';
 const REGISTERED = 'רשום';
-const LATER = 'לחזור בהמשך';
 const money = n => '₪'+Number(n||0).toLocaleString('he-IL');
 
 /* ---------- שכבת אחסון ----------
@@ -644,7 +642,7 @@ function form(id){
         <div class="callrow"><input class="in" type="date" name="callDate" value="${r.callDate}"><button type="button" class="plus" id="addCall" aria-label="הוספת תאריך שיחה" title="הוספת תאריך שיחה">＋</button></div>
         ${(r.extraCalls||[]).filter(x=>typeof x==='string').map(callRow).join('')}
       </div>
-      <label>תזכורת: לחזור ללקוח בתאריך<span id="remReq" ${r.status===LATER?'':'hidden'} style="color:#d32f2f"> * חובה ב״לחזור בהמשך״</span></label><input class="in" type="date" name="remindDate" value="${r.remindDate||''}" ${r.status===LATER?'required':''}>
+      <label>תזכורת: לחזור ללקוח בתאריך</label><input class="in" type="date" name="remindDate" value="${r.remindDate||''}">
       <label>סטטוס</label><select class="in" name="status">${opt(STATUSES.map(s=>s.k),r.status,lbl)}</select>
       <div id="amtWrap" ${r.status===REGISTERED?'':'hidden'}><label>סכום חודשי (₪)</label><input class="in" name="amount" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.amount)}"></div>
       <label class="tgl"><input type="checkbox" name="dolev" ${r.dolev?'checked':''}><i></i><span>🖕 ליד דולב (הופנה ע״י דולב)</span></label>
@@ -655,11 +653,7 @@ function form(id){
       <button class="save">שמירה</button>
     </form>`);
   const stSel = $('#f').elements.status;
-  stSel.onchange = ()=>{
-    const on = stSel.value===REGISTERED; $('#amtWrap').hidden=!on; if(on) $('#f').elements.amount.focus();
-    const later = stSel.value===LATER, rd = $('#f').elements.remindDate;
-    rd.required = later; $('#remReq').hidden = !later; if(later && !rd.value) rd.focus();
-  };
+  stSel.onchange = ()=>{ const on = stSel.value===REGISTERED; $('#amtWrap').hidden=!on; if(on) $('#f').elements.amount.focus(); };
   $('#addCall').onclick = ()=>{ $('#calls').insertAdjacentHTML('beforeend',callRow('')); $('#calls').lastElementChild.querySelector('input').focus(); };
   $('#addTalk').onclick = ()=>{ $('#talks').insertAdjacentHTML('beforeend',talkBlock({date:today()})); $('#talks').lastElementChild.querySelector('textarea').focus(); };
   $('#talks').onclick = e=>{ const b=e.target.closest('.rm'); if(b) b.closest('.talkblk').remove(); };
