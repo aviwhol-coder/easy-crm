@@ -189,6 +189,15 @@ form .two{grid-template-columns:1fr}
 .login .err{color:var(--red);font-weight:600;text-align:center;min-height:20px;margin-top:10px;font-size:14px}
 .toast{position:fixed;inset-inline:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:40;margin:auto;max-width:420px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;text-align:center;display:none}
 .toast.show{display:block}
+.remind{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;background:#FFB74D;border:2px solid var(--ink);border-radius:12px;box-shadow:2px 2px 0 var(--ink)}
+.remind .bell{font-size:24px;line-height:1;flex:none}
+.remind div{flex:1;min-width:0}
+.remind span{display:block;font-size:12px;font-weight:600;opacity:.8}
+.remind b{display:block;font-size:17px;font-weight:800;line-height:1.25}
+.remind em{flex:none;font-style:normal;background:var(--ink);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.remind.soon .bell{animation:ring 1.6s ease-in-out infinite;transform-origin:50% 0}
+@keyframes ring{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(14deg)}20%,40%{transform:rotate(-14deg)}}
+@media (prefers-reduced-motion:reduce){.remind.soon .bell{animation:none}}
 .cal-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .calnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .calnav b{font-size:17px;font-weight:800}
@@ -441,12 +450,12 @@ function render(){
         <span class="badge" style="background:${color(r.status)}">${esc(lbl(r.status))}</span>
         ${r.interest?`<span class="badge tag">${esc(r.interest)}</span>`:''}
       </div>
+      ${r.remindDate?remBox(r.remindDate):''}
       ${isN?`<div class="newtimer"><i class="rdot"></i><span>כמה זמן עבר מאז שהתקבל:</span><span class="t" data-since="${esc(r.leftDate)}T${esc(r.leftTime||'00:00')}">—</span></div>`:''}
       <div class="meta">
         <div><span>השאיר פרטים</span>${isP&&r.leftTime?`<b class="urgent">${fmt(r.leftDate)} · ${esc(r.leftTime)}</b>`:fmt(r.leftDate)}</div>
         <div><span>${(r.extraCalls||[]).length?'תאריכי שיחה':'תאריך שיחה'}</span>${[r.callDate,...(r.extraCalls||[]).map(cDate)].filter(Boolean).map(fmt).join(' · ')||'—'}</div>
         ${r.status===REGISTERED&&r.amount!==''?`<div><span>סכום חודשי</span><b>${money(r.amount)}</b></div>`:''}
-        ${r.remindDate?`<div><span>תזכורת לחזור</span><b>🔔 ${fmt(r.remindDate)}</b></div>`:''}
       </div>
       <button class="mini talkbtn ${open?'open':''}" data-act="talk" aria-expanded="${open}"><span>${IC.chat}סיכום שיחה</span>${IC.chev}</button>
       ${open?`<div class="talk ${r.notes?'':'none'}">${r.notes?esc(r.notes):'עוד אין סיכום שיחה. לחצו על הכרטיס כדי להוסיף.'}</div>${(r.extraCalls||[]).filter(x=>x&&x.notes).map(x=>`<div class="talk"><b>${fmt(x.date)}</b><br>${esc(x.notes)}</div>`).join('')}`:''}
@@ -701,6 +710,12 @@ function confirmDelete(id){
 /* ---------- יומן חזרות ---------- */
 // היום: כל מי שבסטטוס "צריך לחזור אליו". ימים עתידיים: תזכורות שנקבעו לתאריך.
 let calM = today().slice(0,7), calSel = today();
+const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+function remBox(d){
+  const n = Math.round((pd(d)-pd(today()))/86400000);
+  const rel = n<=0 ? 'היום' : n===1 ? 'מחר' : n===2 ? 'מחרתיים' : `בעוד ${n} ימים`;
+  return `<div class="remind ${n<=1?'soon':''}"><span class="bell">🔔</span><div><span>תזכורת לחזור</span><b>יום ${DAYS[pd(d).getDay()]} · ${fmt(d)}</b></div><em>${rel}</em></div>`;
+}
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 function callsOn(d){
   const t = today();
