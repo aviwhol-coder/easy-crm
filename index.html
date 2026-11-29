@@ -127,8 +127,8 @@ form .two{grid-template-columns:1fr}
 .income b{font-weight:800;font-size:30px;margin-inline-start:auto}
 .income small{flex-basis:100%;color:rgba(13,12,34,.7);font-size:12px}
 [hidden]{display:none!important}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:3px;margin-bottom:10px}
-.tab{border:0;background:none;border-radius:999px;padding:8px 4px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:3px;margin-bottom:10px}
+.tab{border:0;background:none;border-radius:999px;padding:8px 2px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab.on{background:var(--ink);color:#fff}
 .panel{background:#fff;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px}
 .panel h3{margin:0 0 12px;font-size:15px;font-weight:800}
@@ -189,6 +189,25 @@ form .two{grid-template-columns:1fr}
 .login .err{color:var(--red);font-weight:600;text-align:center;min-height:20px;margin-top:10px;font-size:14px}
 .toast{position:fixed;inset-inline:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:40;margin:auto;max-width:420px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;text-align:center;display:none}
 .toast.show{display:block}
+.cal-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.calnav b{font-size:17px;font-weight:800}
+.calnav .x{width:40px;height:40px;font-size:18px;font-weight:800}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding-bottom:2px}
+.cday{position:relative;aspect-ratio:1;min-width:0;border:1.5px solid #e6e1b8;border-radius:10px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:600;font-size:14px;cursor:pointer;padding:0}
+.cday.out{visibility:hidden}
+.cday.past{color:#b3b2bf}
+.cday.today{border:2px solid var(--ink);background:var(--yellow)}
+.cday.sel{box-shadow:var(--shadow);border:2px solid var(--ink)}
+.cday i{font-style:normal;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;line-height:1}
+.cday.has:not(.today){background:#FFE3E0;border-color:#f3b8b2}
+.agenda{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ag{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px;cursor:pointer}
+.ag .who{flex:1;min-width:0}
+.ag .who b{display:block;font-size:15px}
+.ag .who small{display:block;color:var(--muted);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag .mini{flex:none;min-height:36px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -202,6 +221,7 @@ form .two{grid-template-columns:1fr}
     <button class="tab on" data-v="leads">📋 לידים</button>
     <button class="tab" data-v="stats">📊 סטטיסטיקה</button>
     <button class="tab" data-v="day">🗓️ סיכום יומי</button>
+    <button class="tab" data-v="cal">📅 יומן</button>
   </div>
   <div id="leadsBar">
     <input class="search" id="search" type="search" placeholder="חיפוש לפי שם, ילד או טלפון…">
@@ -374,6 +394,7 @@ function render(){
   $('#add').hidden = view!=='leads';
   if(view==='stats') return renderStats();
   if(view==='day') return renderDay();
+  if(view==='cal') return renderCal();
   // צ'יפים
   const inInt = r => ifilter==='הכל' || (ifilter==='אחר' ? !INTERESTS.includes(r.interest) : r.interest===ifilter);
   const inSt = r => filter==='הכל' || r.status===filter;
@@ -677,6 +698,41 @@ function confirmDelete(id){
   $('#yes').onclick = async ()=>{ if(await run(()=>Data.remove(id))) close(); };
 }
 
+/* ---------- יומן חזרות ---------- */
+// היום: כל מי שבסטטוס "צריך לחזור אליו". ימים עתידיים: תזכורות שנקבעו לתאריך.
+let calM = today().slice(0,7), calSel = today();
+const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+function callsOn(d){
+  const t = today();
+  if(d===t) return rows.filter(r=>r.status===PENDING || (r.remindDate && r.remindDate<=t));
+  if(d<t) return [];
+  return rows.filter(r=>r.remindDate===d);
+}
+function renderCal(){
+  $('#count').textContent = `${callsOn(today()).length} לחזור היום`;
+  const [y,m] = calM.split('-').map(Number);
+  const first = new Date(y,m-1,1), days = new Date(y,m,0).getDate(), t = today();
+  let cells = '';
+  for(let i=0;i<first.getDay();i++) cells += `<span class="cday out"></span>`;
+  for(let d=1; d<=days; d++){
+    const k = `${calM}-${String(d).padStart(2,'0')}`, n = callsOn(k).length;
+    cells += `<button class="cday ${k===t?'today':''} ${k<t?'past':''} ${k===calSel?'sel':''} ${n?'has':''}" data-day="${k}" aria-label="${d}/${m}${n?', '+n+' לחזור':''}">${d}${n?`<i>${n}</i>`:''}</button>`;
+  }
+  const list = callsOn(calSel);
+  const items = list.map(r=>{
+    const tel = (r.phone||'').replace(/[^\d+]/g,'');
+    return `<div class="ag" data-lead="${r.id}"><div class="who"><b>${esc(r.name)||'ללא שם'}</b><small>${esc(lbl(r.status))}${r.interest?' · '+esc(r.interest):''}${r.kid?' · 👦 '+esc(r.kid):''}</small></div>${tel?`<a class="mini" href="tel:${tel}" data-stop>${IC.call}חיוג</a>`:''}</div>`;
+  }).join('');
+  const title = calSel===t ? 'לחזור היום' : `לחזור ב-${fmt(calSel)}`;
+  $('#list').innerHTML = `<div class="cal-wrap"><div class="panel">
+      <div class="calnav"><button class="x" id="cPrev" aria-label="חודש קודם">›</button><b>${MONTHS[m-1]} ${y}</b><button class="x" id="cNext" aria-label="חודש הבא">‹</button></div>
+      <div class="cal">${['א','ב','ג','ד','ה','ו','ש'].map(x=>`<span class="dow">${x}</span>`).join('')}${cells}</div>
+    </div>
+    <div class="sec">${title} (${list.length})</div>
+    <div class="agenda">${items || `<div class="empty" style="padding:24px">${calSel<t?'אין מידע על ימים שעברו':'אין חזרות מתוכננות ליום הזה'}</div>`}</div></div>`;
+}
+const shiftM = n => { const [y,m]=calM.split('-').map(Number); const d=new Date(y,m-1+n,1); calM = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); renderCal(); };
+
 /* ---------- אירועים ---------- */
 $('#add').onclick = ()=>form();
 $('#search').oninput = e=>{ query=e.target.value; render(); };
@@ -693,6 +749,11 @@ $('#list').addEventListener('click', e=>{
   const r = e.target.closest('[data-r]');
   if(r){ range=r.dataset.r; return renderStats(); }
   if(e.target.closest('#dPrev')){ day=addD(day,-1); return renderDay(); }
+  if(e.target.closest('#cPrev')) return shiftM(-1);
+  if(e.target.closest('#cNext')) return shiftM(1);
+  const cd = e.target.closest('[data-day]');
+  if(cd){ calSel=cd.dataset.day; return renderCal(); }
+  if(e.target.closest('[data-stop]')) return;
   if(e.target.closest('#dNext')){ if(day<today()) day=addD(day,1); return renderDay(); }
   const ev = e.target.closest('[data-lead]');
   if(ev) form(ev.dataset.lead);
