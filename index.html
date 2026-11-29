@@ -206,6 +206,7 @@ form .two{grid-template-columns:1fr}
   <div id="leadsBar">
     <input class="search" id="search" type="search" placeholder="חיפוש לפי שם, ילד או טלפון…">
     <div class="chips" id="chips"></div>
+    <div class="chips" id="ichips"></div>
   </div>
 </header>
 
@@ -239,6 +240,7 @@ const STATUSES = [
   {k:'Standby', e:'⏸️', c:'#ffe08a'},
   {k:'ממתין לפתיחת קורס', e:'⏳', c:'#b2dfdb'},
   {k:'לא רלוונטי', e:'🚫', c:'#e0e0e0'},
+  {k:'הסתיים', e:'🏁', c:'#d7ccc8'},
 ];
 const INTERESTS = ['קורס לנוער','חוג לילדים','קורס קדם צה״ל','קורס למבוגרים'];
 const NEW = 'ליד חדש';
@@ -277,7 +279,7 @@ function demoRows(){
 let rows = [];
 let loaded = false;
 const expanded = new Set();   // כרטיסים שפתוחים להצגת תוכן השיחה (לא נשמר)
-let filter = 'הכל', query = '';
+let filter = 'הכל', ifilter = 'הכל', query = '';
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
@@ -373,13 +375,19 @@ function render(){
   if(view==='stats') return renderStats();
   if(view==='day') return renderDay();
   // צ'יפים
-  const counts = {}; rows.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
+  const inInt = r => ifilter==='הכל' || (ifilter==='אחר' ? !INTERESTS.includes(r.interest) : r.interest===ifilter);
+  const inSt = r => filter==='הכל' || r.status===filter;
+  const iRows = rows.filter(inInt), sRows = rows.filter(inSt);
+  const counts = {}; iRows.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
   $('#chips').innerHTML = [{k:'הכל'},...STATUSES].map(s=>
-    `<button class="chip ${filter===s.k?'on':''}" data-f="${esc(s.k)}">${esc(lbl(s.k))}<b>${s.k==='הכל'?rows.length:(counts[s.k]||0)}</b></button>`).join('');
+    `<button class="chip ${filter===s.k?'on':''}" data-f="${esc(s.k)}">${esc(lbl(s.k))}<b>${s.k==='הכל'?iRows.length:(counts[s.k]||0)}</b></button>`).join('');
+  const iOther = sRows.filter(r=>!INTERESTS.includes(r.interest)).length;
+  $('#ichips').innerHTML = ['הכל',...INTERESTS,...(iOther||ifilter==='אחר'?['אחר']:[])].map(k=>
+    `<button class="chip ${ifilter===k?'on':''}" data-i="${esc(k)}">${k==='הכל'?'🎯 כל התחומים':esc(k)}<b>${k==='הכל'?sRows.length:k==='אחר'?iOther:sRows.filter(r=>r.interest===k).length}</b></button>`).join('');
 
   const q = query.trim().toLowerCase();
   const list = sorted(rows.filter(r =>
-    (filter==='הכל'||r.status===filter) &&
+    inSt(r) && inInt(r) &&
     (!q || [r.name,r.kid,r.city,r.phone,r.notes].join(' ').toLowerCase().includes(q))));
 
   $('#count').textContent = `${list.length} רשומות`;
@@ -390,7 +398,7 @@ function render(){
   }
   let html='', lastPending=null;
   if(filter===REGISTERED){
-    const reg = rows.filter(r=>r.status===REGISTERED);
+    const reg = iRows.filter(r=>r.status===REGISTERED);
     const total = reg.reduce((t,r)=>t+(Number(r.amount)||0),0);
     html+=`<div class="income"><span>הכנסה חודשית</span><b>${money(total)}</b><small>${reg.length} רשומים</small></div>`;
   }
@@ -670,6 +678,7 @@ function confirmDelete(id){
 $('#add').onclick = ()=>form();
 $('#search').oninput = e=>{ query=e.target.value; render(); };
 $('#chips').onclick = e=>{ const b=e.target.closest('.chip'); if(b){ filter=b.dataset.f; render(); } };
+$('#ichips').onclick = e=>{ const b=e.target.closest('.chip'); if(b){ ifilter=b.dataset.i; render(); } };
 $('#overlay').onclick = e=>{ if(e.target.id==='overlay'||e.target.closest('[data-close]')) close(); };
 $('#tabs').onclick = e=>{ const b=e.target.closest('.tab'); if(b&&b.dataset.v!==view){ view=b.dataset.v; window.scrollTo(0,0); render(); } };
 $('#list').onchange = e=>{
