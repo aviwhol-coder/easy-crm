@@ -599,6 +599,19 @@ function describe(e){
     if(!e.new_value) return '📝 סיכום השיחה נמחק';
     return `📝 ${e.old_value?'סיכום השיחה עודכן':'נוסף סיכום שיחה'}<span class="snip">${esc(e.new_value)}</span>`;
   }
+  if(e.field==='extra_calls'){
+    // שיחות נוספות: מציגים כל סיכום שיחה חדש (או שעודכן) במלבן, כמו סיכום השיחה הראשי
+    const parse = v => { try{ const x=JSON.parse(v||'[]'); return Array.isArray(x)?x:null; }catch{ return null; } };
+    const o = parse(e.old_value), n = parse(e.new_value);
+    if(o && n){
+      const key = x => typeof x==='string' ? 'd:'+x : 't:'+(x&&x.date)+'|'+((x&&x.notes)||'');
+      const had = new Set(o.map(key)), oldDates = new Set(o.filter(x=>x&&typeof x==='object').map(x=>x.date));
+      const added = n.filter(x=>!had.has(key(x)));
+      if(added.length) return added.map(x=> typeof x==='string'
+        ? `📞 נוסף תאריך שיחה: ${fmt(x)}`
+        : `📝 ${oldDates.has(x.date)?'עודכן':'נוסף'} סיכום שיחה מ-${fmt(x.date)}${x.notes?`<span class="snip">${esc(x.notes)}</span>`:''}`).join('</li><li>');
+    }
+  }
   if(e.field==='remind_date') return e.new_value?`🔔 נקבעה תזכורת ל-${fmt(e.new_value)}`:`🔔 התזכורת הוסרה`;
   if(e.field==='call_date'&&e.new_value) return `📞 תאריך שיחה: ${fmt(e.new_value)}`;
   return `✏️ ${esc(FIELD[e.field]||e.field)}: ${val(e.field,e.old_value)} ← ${val(e.field,e.new_value)}`;
