@@ -198,6 +198,10 @@ form .two{grid-template-columns:1fr}
 .remind.soon .bell{animation:ring 1.6s ease-in-out infinite;transform-origin:50% 0}
 @keyframes ring{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(14deg)}20%,40%{transform:rotate(-14deg)}}
 @media (prefers-reduced-motion:reduce){.remind.soon .bell{animation:none}}
+.remind.trial{background:#b9f6ca}
+.mini.wasend{display:flex;flex:none;margin-top:8px;min-height:44px;background:#25D366;font-size:14px;font-weight:700;box-shadow:2px 2px 0 var(--ink)}
+.mini.wasend.sent{background:#fff;box-shadow:none}
+.ag .mini.wasend{margin:0;padding:0 12px;min-height:40px;font-size:13px}
 .cal-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .calnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .calnav b{font-size:17px;font-weight:800}
@@ -275,6 +279,7 @@ const INTERESTS = ['קורס לנוער','חוג לילדים','קורס קדם 
 const NEW = 'ליד חדש';
 const PENDING = 'צריך לחזור אליו';
 const REGISTERED = 'רשום';
+const INVITED = 'הוזמן לניסיון';
 const money = n => '₪'+Number(n||0).toLocaleString('he-IL');
 
 /* ---------- שכבת אחסון ----------
@@ -337,9 +342,9 @@ let sb = null;
 try{ if(window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY); }catch{}
 
 const toDb = r => ({name:r.name||'',kid:r.kid||'',age:r.age||'',city:r.city||'',phone:r.phone||'',left_date:r.leftDate||null,left_time:r.leftTime||'',
-  call_date:r.callDate||null,extra_calls:r.extraCalls||[],remind_date:r.remindDate||null,amount:r.amount===''||r.amount==null?null:Number(r.amount),status:r.status,interest:r.interest||'',notes:r.notes||'',dolev:!!r.dolev});
+  call_date:r.callDate||null,extra_calls:r.extraCalls||[],remind_date:r.remindDate||null,trial_date:r.trialDate||null,trial_time:r.trialTime||'',trial_reminded:r.trialReminded||null,amount:r.amount===''||r.amount==null?null:Number(r.amount),status:r.status,interest:r.interest||'',notes:r.notes||'',dolev:!!r.dolev});
 const fromDb = d => ({id:d.id,name:d.name,kid:d.kid||'',age:d.age||'',city:d.city||'',phone:d.phone||'',leftDate:d.left_date||'',leftTime:d.left_time||'',
-  callDate:d.call_date||'',extraCalls:Array.isArray(d.extra_calls)?d.extra_calls:[],remindDate:d.remind_date||'',amount:d.amount==null?'':d.amount,status:d.status,interest:d.interest||'',notes:d.notes||'',dolev:!!d.dolev});
+  callDate:d.call_date||'',extraCalls:Array.isArray(d.extra_calls)?d.extra_calls:[],remindDate:d.remind_date||'',trialDate:d.trial_date||'',trialTime:d.trial_time||'',trialReminded:d.trial_reminded||'',amount:d.amount==null?'':d.amount,status:d.status,interest:d.interest||'',notes:d.notes||'',dolev:!!d.dolev});
 const must = ({error}) => { if(error) throw error; };
 
 const Data = sb ? {
@@ -422,11 +427,14 @@ function render(){
 
   $('#count').textContent = `${list.length} רשומות`;
 
+  const trials = trialsToday();
+  const top = trials.length ? `<div class="sec">✈️ שיעורי ניסיון היום (${trials.length})</div><div class="agenda">${trials.map(r=>
+    `<div class="ag" data-lead="${r.id}"><div class="who"><b>${esc(r.name)||'ללא שם'}</b><small>${r.trialTime?'🕓 '+esc(r.trialTime):'לא נקבעה שעה'}${r.kid?' · 👦 '+esc(r.kid):''}</small></div>${waSend(r,true)||'<small>אין טלפון</small>'}</div>`).join('')}</div>` : '';
   if(!list.length){
-    $('#list').innerHTML = `<div class="empty"><big>📭</big>${rows.length?'לא נמצאו תוצאות':'עוד אין רשומות — לחצו על ״רשומה חדשה״'}</div>`;
+    $('#list').innerHTML = top+`<div class="empty"><big>📭</big>${rows.length?'לא נמצאו תוצאות':'עוד אין רשומות — לחצו על ״רשומה חדשה״'}</div>`;
     return;
   }
-  let html='', lastPending=null;
+  let html=top, lastPending=null;
   if(filter===REGISTERED){
     const reg = iRows.filter(r=>r.status===REGISTERED);
     const total = reg.reduce((t,r)=>t+(Number(r.amount)||0),0);
@@ -451,6 +459,7 @@ function render(){
         ${r.interest?`<span class="badge tag">${esc(r.interest)}</span>`:''}
       </div>
       ${r.remindDate?remBox(r.remindDate):''}
+      ${trialBox(r)}
       ${isN?`<div class="newtimer"><i class="rdot"></i><span>כמה זמן עבר מאז שהתקבל:</span><span class="t" data-since="${esc(r.leftDate)}T${esc(r.leftTime||'00:00')}">—</span></div>`:''}
       <div class="meta">
         <div><span>השאיר פרטים</span>${isP&&r.leftTime?`<b class="urgent">${fmt(r.leftDate)} · ${esc(r.leftTime)}</b>`:fmt(r.leftDate)}</div>
@@ -485,7 +494,7 @@ function tick(){
 setInterval(tick,1000);
 // אם האפליקציה נשארת פתוחה אחרי חצות — בודקים שוב תזכורות שהגיע תאריכן
 let lastDay = today();
-setInterval(()=>{ if(today()!==lastDay){ lastDay=today(); if(loaded) checkReminders(); } },60000);
+setInterval(()=>{ if(today()!==lastDay){ lastDay=today(); if(loaded){ render(); checkReminders(); } } },60000);
 
 /* ---------- תאריכים ---------- */
 const ds = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -571,7 +580,7 @@ function renderStats(){
 
 /* ---------- סיכום יומי ---------- */
 const FIELD = {name:'שם',kid:'שם הילד',age:'גיל',city:'עיר',phone:'טלפון',left_date:'תאריך השארת פרטים',left_time:'שעת השארת פרטים',
-  call_date:'תאריך שיחה',extra_calls:'תאריכי שיחה נוספים',remind_date:'תזכורת',amount:'סכום חודשי',status:'סטטוס',interest:'תחום עניין',notes:'סיכום שיחה'};
+  call_date:'תאריך שיחה',extra_calls:'תאריכי שיחה נוספים',remind_date:'תזכורת',trial_date:'תאריך שיעור ניסיון',trial_time:'שעת שיעור ניסיון',trial_reminded:'תזכורת לשיעור ניסיון',amount:'סכום חודשי',status:'סטטוס',interest:'תחום עניין',notes:'סיכום שיחה'};
 let day = today(), dayEv = {key:null,list:[],err:false};
 async function loadDay(){
   if(!sb){ dayEv = {key:day,list:[],err:'local'}; return drawDay(); }
@@ -613,6 +622,8 @@ function describe(e){
     }
   }
   if(e.field==='remind_date') return e.new_value?`🔔 נקבעה תזכורת ל-${fmt(e.new_value)}`:`🔔 התזכורת הוסרה`;
+  if(e.field==='trial_date') return e.new_value?`✈️ נקבע שיעור ניסיון ל-${fmt(e.new_value)}`:`✈️ שיעור הניסיון בוטל`;
+  if(e.field==='trial_reminded') return e.new_value?`💬 נשלחה תזכורת וואטסאפ לשיעור הניסיון`:`💬 סימון ״נשלחה תזכורת״ אופס`;
   if(e.field==='call_date'&&e.new_value) return `📞 תאריך שיחה: ${fmt(e.new_value)}`;
   return `✏️ ${esc(FIELD[e.field]||e.field)}: ${val(e.field,e.old_value)} ← ${val(e.field,e.new_value)}`;
 }
@@ -665,7 +676,7 @@ function close(){ $('#overlay').classList.remove('open'); }
 const callRow = v => `<div class="callrow"><input class="in" type="date" name="extraCall" value="${esc(v)}"><button type="button" class="plus rm" aria-label="הסרה" title="הסרה">✕</button></div>`;
 const talkBlock = x => `<div class="talkblk"><div class="callrow"><input class="in" type="date" name="talkDate" value="${esc((x&&x.date)||'')}" required aria-label="תאריך השיחה"><button type="button" class="plus rm" aria-label="הסרה" title="הסרה">✕</button></div><textarea class="in" name="talkNotes" rows="4" placeholder="סיכום השיחה הנוספת">${esc((x&&x.notes)||'')}</textarea></div>`;
 function form(id){
-  const r = rows.find(x=>x.id===id) || {name:'',kid:'',age:'',city:'',phone:'',leftDate:today(),leftTime:nowTime(),callDate:'',extraCalls:[],remindDate:'',amount:'',status:NEW,interest:INTERESTS[0],notes:'',dolev:false};
+  const r = rows.find(x=>x.id===id) || {name:'',kid:'',age:'',city:'',phone:'',leftDate:today(),leftTime:nowTime(),callDate:'',extraCalls:[],remindDate:'',trialDate:'',trialTime:'',trialReminded:'',amount:'',status:NEW,interest:INTERESTS[0],notes:'',dolev:false};
   const opt = (arr,v,f=x=>x)=>arr.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(f(x))}</option>`).join('');
   open(`<h2>${id?'עריכת רשומה':'רשומה חדשה'}<button class="x" data-close>✕</button></h2>
     <form id="f" autocomplete="off">
@@ -687,6 +698,10 @@ function form(id){
       </div>
       <label>תזכורת: לחזור ללקוח בתאריך</label><input class="in" type="date" name="remindDate" value="${r.remindDate||''}">
       <label>סטטוס</label><select class="in" name="status">${opt(STATUSES.map(s=>s.k),r.status,lbl)}</select>
+      <div class="two" id="trialWrap" ${r.status===INVITED||r.trialDate?'':'hidden'}>
+        <div><label>✈️ תאריך שיעור ניסיון</label><input class="in" type="date" name="trialDate" value="${r.trialDate||''}"></div>
+        <div><label>שעת שיעור ניסיון</label><input class="in" type="time" name="trialTime" value="${r.trialTime||''}"></div>
+      </div>
       <div id="amtWrap" ${r.status===REGISTERED?'':'hidden'}><label>סכום חודשי (₪)</label><input class="in" name="amount" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.amount)}"></div>
       <label class="tgl"><input type="checkbox" name="dolev" ${r.dolev?'checked':''}><i></i><span>🖕 ליד דולב (הופנה ע״י דולב)</span></label>
       <label>במה מעוניין?</label><select class="in" name="interest">${opt(INTERESTS,r.interest)}</select>
@@ -696,7 +711,8 @@ function form(id){
       <button class="save">שמירה</button>
     </form>`);
   const stSel = $('#f').elements.status;
-  stSel.onchange = ()=>{ const on = stSel.value===REGISTERED; $('#amtWrap').hidden=!on; if(on) $('#f').elements.amount.focus(); };
+  stSel.onchange = ()=>{ const on = stSel.value===REGISTERED; $('#amtWrap').hidden=!on; if(on) $('#f').elements.amount.focus();
+    const el = $('#f').elements; $('#trialWrap').hidden = !(stSel.value===INVITED || el.trialDate.value); };
   $('#addCall').onclick = ()=>{ $('#calls').insertAdjacentHTML('beforeend',callRow('')); $('#calls').lastElementChild.querySelector('input').focus(); };
   $('#addTalk').onclick = ()=>{ $('#talks').insertAdjacentHTML('beforeend',talkBlock({date:today()})); $('#talks').lastElementChild.querySelector('textarea').focus(); };
   $('#talks').onclick = e=>{ const b=e.target.closest('.rm'); if(b) b.closest('.talkblk').remove(); };
@@ -709,6 +725,8 @@ function form(id){
     d.dolev = fd.has('dolev');
     d.extraCalls = [...fd.getAll('extraCall').filter(Boolean), ...fd.getAll('talkDate').map((date,i)=>({date,notes:(tn[i]||'').trim()}))];
     if(d.status!==REGISTERED) d.amount='';
+    if(!d.trialDate) d.trialTime='';
+    d.trialReminded = d.trialDate && d.trialDate===r.trialDate ? (r.trialReminded||'') : '';   // תאריך חדש: התזכורת טרם נשלחה
     if(await run(()=> id ? Data.update(id,d) : Data.insert(d))) close();
   };
 }
@@ -728,6 +746,27 @@ function remBox(d){
   const n = Math.round((pd(d)-pd(today()))/86400000);
   const rel = n<=0 ? 'היום' : n===1 ? 'מחר' : n===2 ? 'מחרתיים' : `בעוד ${n} ימים`;
   return `<div class="remind ${n<=1?'soon':''}"><span class="bell">🔔</span><div><span>תזכורת לחזור</span><b>יום ${DAYS[pd(d).getDay()]} · ${fmt(d)}</b></div><em>${rel}</em></div>`;
+}
+/* ---------- שיעור ניסיון: תזכורת וואטסאפ ביום השיעור ---------- */
+const trialsToday = () => rows.filter(r=>r.trialDate===today()).sort((a,b)=>(a.trialTime||'99').localeCompare(b.trialTime||'99'));
+const trialMsg = r => `בוקר טוב! זה אבי מ-FPV Academy 🙌\nהאם תגיעו לשיעור ניסיון שנקבע לכם היום${r.trialTime?' בשעה '+r.trialTime:''}?`;
+function waSend(r,shortLbl){
+  const wa = (r.phone||'').replace(/[^\d+]/g,'').replace(/^0/,'972').replace(/^\+/,'');
+  if(!wa) return '';
+  const sent = r.trialReminded===r.trialDate;
+  return `<a class="mini wasend ${sent?'sent':''}" href="https://wa.me/${wa}?text=${encodeURIComponent(trialMsg(r))}" target="_blank" rel="noopener" data-stop data-trialsend="${r.id}">${IC.wa}${sent?'✓ נשלחה תזכורת':shortLbl?'שליחת תזכורת':'שליחת תזכורת בוואטסאפ'}</a>`;
+}
+function trialBox(r){
+  const d = r.trialDate; if(!d || d<today()) return '';
+  const n = Math.round((pd(d)-pd(today()))/86400000);
+  const rel = n===0 ? 'היום' : n===1 ? 'מחר' : n===2 ? 'מחרתיים' : `בעוד ${n} ימים`;
+  return `<div class="remind trial"><span class="bell">✈️</span><div><span>שיעור ניסיון</span><b>יום ${DAYS[pd(d).getDay()]} · ${fmt(d)}${r.trialTime?' · '+esc(r.trialTime):''}</b></div><em>${rel}</em></div>${n===0?waSend(r):''}`;
+}
+// לחיצה על כפתור התזכורת פותחת את וואטסאפ עם ההודעה, ומסמנת שהתזכורת נשלחה
+function markTrialSent(id){
+  const r = rows.find(x=>x.id===id);
+  if(!r || r.trialReminded===r.trialDate) return;
+  run(()=>Data.update(id,{...r,trialReminded:r.trialDate}));
 }
 const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 function callsOn(d){
@@ -774,6 +813,8 @@ $('#list').onchange = e=>{
   if(e.target.id==='dPick' && e.target.value){ day=e.target.value>today()?today():e.target.value; renderDay(); }
 };
 $('#list').addEventListener('click', e=>{
+  const ts = e.target.closest('[data-trialsend]');
+  if(ts) return markTrialSent(ts.dataset.trialsend);
   const r = e.target.closest('[data-r]');
   if(r){ range=r.dataset.r; return renderStats(); }
   if(e.target.closest('#dPrev')){ day=addD(day,-1); return renderDay(); }
