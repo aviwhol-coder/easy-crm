@@ -272,8 +272,74 @@ form .two{grid-template-columns:1fr}
   .tbl .sec{margin:0;padding:8px 16px;min-width:880px;background:var(--bg);border-bottom:1px solid #ece8c8;font-size:13px}
   .tbl .sec.pend::before{width:30px;height:30px}
 
-  .overlay.side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(13,12,34,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:fadeIn .2s ease}
+  .overlay.side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(16,24,40,.28);animation:fadeIn .2s ease}
   .overlay.side .sheet{width:480px;max-width:none;height:100dvh;max-height:none;border:0;border-right:2px solid var(--ink);border-radius:0;box-shadow:10px 0 40px rgba(13,12,34,.22);padding:22px 24px 28px;animation:slideL .25s ease}
+}
+/* ---------- דסקטופ: מראה SaaS נקי — גבולות דקים, צללים רכים, צהוב כצבע ראשי ---------- */
+@media(min-width:1150px){
+  :root{--bg:#f6f7f9;--line:#e4e6eb;--muted:#667085;--r:12px;--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.08);--ydark:#e6c200}
+  body{background:var(--bg);color:#1d2433}
+  body::before{background:#fff;border-left:1px solid var(--line)}
+  header .logo{color:var(--ink)}
+  header .logo span{background:var(--yellow);color:var(--ink)}
+  .tab{color:#344054;font-weight:600}
+  .tab:hover{background:#f2f4f7}
+  .tab.on{background:#FFF6BF;color:var(--ink);box-shadow:inset -3px 0 0 var(--yellow)}
+  .top-r{color:var(--muted)}
+  #leadsBar{background:#fff;border-bottom:1px solid var(--line)}
+
+  /* גבולות דקים בכל הרכיבים */
+  .search,.chip,.card,.badge,.mini,.talk,.sheet,.x,.in,.save,.income,.panel,.kpi,.ev,.plus,.confirm .two button,.logout,.login .box,.remind,.ag,.tbl,.pill,.ib.wa.sent,.tgl i,.cday.today,.cday.sel{border:1px solid var(--line)}
+  .card,.income,.panel,.kpi,.tbl,.ag,.ev,.login .box{box-shadow:var(--shadow)}
+  .remind,.mini.wasend,.plus,.save,.fab,.spin{box-shadow:none}
+  .search{border-radius:8px;padding:9px 14px}
+  .search:focus,.in:focus{border-color:var(--ydark);box-shadow:0 0 0 3px rgba(255,221,0,.35)}
+  .in{border-radius:8px}
+  .chip{background:#fff;color:#344054}
+  .chip:hover{background:#f9fafb}
+  .chip.on{background:#FFF6BF;border-color:var(--ydark);color:var(--ink)}
+  .badge{border-color:transparent;font-weight:600}
+  .pill{border-color:transparent;font-weight:600}
+  .mini{border-radius:8px}
+  .x{border-radius:8px}
+  .sec::before{border:0;width:8px;height:8px}
+
+  /* כפתורים ראשיים בצהוב */
+  .save,[dir=rtl] .fab{background:var(--yellow);border:1px solid var(--ydark);border-radius:8px;font-weight:700;color:var(--ink)}
+  .save:hover,[dir=rtl] .fab:hover{background:#ffe433}
+  [dir=rtl] .fab:active{transform:none}
+  .plus{border-color:var(--ydark)}
+  .plus.rm{border-color:var(--line)}
+
+  /* טבלה */
+  .lhead{background:#f9fafb;border-bottom:1px solid var(--line);text-transform:none;color:var(--muted)}
+  .lrow{border-bottom:1px solid #eef0f3}
+  .lrow:hover{background:#fafbfc}
+  .lrow.pending{background:#fff7f6}
+  .lrow.pending:hover{background:#fff0ee}
+  .lrow.sel,.lrow.sel:hover{background:#FFF9D6;box-shadow:inset -3px 0 0 var(--yellow)}
+  .tbl .sec{background:#fcfcfd;border-bottom:1px solid #eef0f3;color:#344054}
+  .ib{background:transparent;color:#475467}
+  .ib:hover{background:#f2f4f7}
+
+  /* חלונית צד ורכיבים נוספים */
+  .overlay.side .sheet{background:#fff;border:0;border-right:1px solid var(--line);box-shadow:0 20px 48px rgba(16,24,40,.18)}
+  .overlay:not(.side) .sheet{background:#fff;box-shadow:0 20px 48px rgba(16,24,40,.18)}
+  .tgl i::after{background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.25)}
+  .tgl i{background:#e4e6eb}
+  .tgl input:checked+i{background:var(--yellow);border-color:var(--ydark)}
+  .remind{border-radius:10px}
+  .bar i{border:0}
+  .xl{border-top:1px solid var(--line)}
+  .hbar .tr{border:0;background:#eef0f3}
+  .hbar .tr i{background:var(--yellow)}
+  .cday{border-color:#eef0f3}
+  .cday.today{background:#FFF6BF;border-color:var(--ydark)}
+  .cday.sel{box-shadow:0 0 0 2px var(--yellow)}
+  .kpi.main{background:#FFF6BF;border-color:#f3dc66}
+  .talkblk{border:1px dashed var(--line)}
+  .actions{border-top:1px solid #eef0f3}
+  .spin{border-color:#eef0f3;border-top-color:var(--yellow);background:transparent}
 }
 @keyframes slideL{from{transform:translateX(-100%)}}
 @keyframes fadeIn{from{opacity:0}}
